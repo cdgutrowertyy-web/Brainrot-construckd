@@ -1,0 +1,2912 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Кропсы — 3D Мультиплеер</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            overflow: hidden;
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background: #1a1a2e;
+            touch-action: none;
+        }
+        #game-container {
+            position: fixed;
+            inset: 0;
+        }
+        canvas {
+            display: block;
+        }
+        #hud {
+            position: fixed;
+            top: 10px;
+            left: 10px;
+            right: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            pointer-events: none;
+            z-index: 10;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .hud-panel {
+            background: rgba(0, 0, 0, 0.65);
+            border-radius: 12px;
+            padding: 8px 14px;
+            color: #fff;
+            font-weight: bold;
+            font-size: 18px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            pointer-events: auto;
+            backdrop-filter: blur(4px);
+            border: 1px solid rgba(255,255,255,0.15);
+        }
+        .crops-icon {
+            width: 24px;
+            height: 24px;
+            background: radial-gradient(circle at 30% 30%, #ffd700, #ff8c00);
+            border-radius: 50%;
+            display: inline-block;
+            box-shadow: 0 0 8px #ffd70088;
+        }
+        #mode-btn {
+            background: #ff6b35;
+            border: none;
+            color: white;
+            font-size: 14px;
+            font-weight: bold;
+            padding: 8px 14px;
+            border-radius: 12px;
+            cursor: pointer;
+            pointer-events: auto;
+            box-shadow: 0 4px 0 #b84a1f;
+            transition: transform 0.05s;
+        }
+        #mode-btn:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 #b84a1f;
+        }
+        #template-selector {
+            background: rgba(0,0,0,0.65);
+            color: white;
+            border: 1px solid #555;
+            border-radius: 10px;
+            padding: 8px 12px;
+            font-size: 14px;
+            font-weight: bold;
+            pointer-events: auto;
+            cursor: pointer;
+            margin-top: 6px;
+            display: block;
+        }
+        #build-panel {
+            position: fixed;
+            bottom: 90px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 6px;
+            background: rgba(0,0,0,0.7);
+            padding: 8px;
+            border-radius: 16px;
+            z-index: 15;
+            flex-wrap: wrap;
+            justify-content: center;
+            max-width: 95vw;
+            pointer-events: auto;
+            border: 1px solid rgba(255,255,255,0.2);
+            backdrop-filter: blur(6px);
+        }
+        .block-btn {
+            width: 50px;
+            height: 50px;
+            border-radius: 12px;
+            border: 2px solid #555;
+            background: #2a2a3e;
+            color: white;
+            font-size: 20px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            transition: 0.1s;
+            position: relative;
+            overflow: hidden;
+        }
+        .block-btn.selected {
+            border-color: #ffd700;
+            box-shadow: 0 0 12px #ffd70088;
+            background: #3a3a5e;
+        }
+        .block-btn:active {
+            transform: scale(0.95);
+        }
+        .block-btn .label {
+            position: absolute;
+            bottom: 2px;
+            left: 0;
+            right: 0;
+            font-size: 8px;
+            text-align: center;
+            color: #aaa;
+        }
+        #action-buttons {
+            position: fixed;
+            right: 16px;
+            bottom: 90px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 20;
+            pointer-events: none;
+        }
+        .action-btn {
+            width: 64px;
+            height: 64px;
+            border-radius: 50%;
+            border: 2px solid rgba(255,255,255,0.5);
+            background: rgba(255,255,255,0.15);
+            color: white;
+            font-size: 12px;
+            font-weight: bold;
+            cursor: pointer;
+            pointer-events: auto;
+            backdrop-filter: blur(6px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            line-height: 1.1;
+            transition: 0.1s;
+        }
+        .action-btn:active {
+            background: rgba(255,255,255,0.35);
+            transform: scale(0.92);
+        }
+        #jump-btn { background: rgba(0,200,100,0.3); }
+        #action-btn-main { background: rgba(255,200,0,0.3); }
+        #place-btn { background: rgba(100,150,255,0.3); }
+        #joystick-zone {
+            position: fixed;
+            left: 16px;
+            bottom: 90px;
+            width: 130px;
+            height: 130px;
+            z-index: 20;
+            pointer-events: auto;
+        }
+        #joystick-base {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.08);
+            border: 2px solid rgba(255,255,255,0.25);
+            position: relative;
+            backdrop-filter: blur(2px);
+        }
+        #joystick-knob {
+            position: absolute;
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.35);
+            border: 2px solid rgba(255,255,255,0.6);
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 0 10px rgba(0,0,0,0.3);
+        }
+        #modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.8);
+            z-index: 100;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            backdrop-filter: blur(6px);
+        }
+        #modal-content {
+            background: #1e1e32;
+            border-radius: 20px;
+            padding: 20px;
+            width: 100%;
+            max-width: 420px;
+            max-height: 90vh;
+            overflow-y: auto;
+            color: white;
+            border: 1px solid #444;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+        }
+        #modal-content h2 {
+            font-size: 22px;
+            margin-bottom: 14px;
+            text-align: center;
+        }
+        .form-group {
+            margin-bottom: 12px;
+        }
+        .form-group label {
+            display: block;
+            font-size: 14px;
+            margin-bottom: 4px;
+            color: #bbb;
+        }
+        .form-group input, .form-group select {
+            width: 100%;
+            padding: 10px 12px;
+            border-radius: 10px;
+            border: 1px solid #555;
+            background: #2a2a40;
+            color: white;
+            font-size: 16px;
+            outline: none;
+        }
+        .form-group input[type="file"] {
+            padding: 8px;
+            font-size: 14px;
+        }
+        .modal-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 18px;
+        }
+        .modal-actions button {
+            flex: 1;
+            padding: 14px;
+            border-radius: 12px;
+            border: none;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .btn-primary {
+            background: #ff6b35;
+            color: white;
+        }
+        .btn-secondary {
+            background: #444;
+            color: white;
+        }
+        #brainrot-list {
+            position: fixed;
+            top: 100px;
+            left: 10px;
+            width: 180px;
+            max-height: 40vh;
+            overflow-y: auto;
+            background: rgba(0,0,0,0.7);
+            border-radius: 12px;
+            padding: 8px;
+            z-index: 12;
+            pointer-events: auto;
+            backdrop-filter: blur(4px);
+            border: 1px solid rgba(255,255,255,0.15);
+            display: none;
+        }
+        #brainrot-list .br-item {
+            padding: 8px;
+            margin-bottom: 6px;
+            border-radius: 8px;
+            background: rgba(255,255,255,0.08);
+            font-size: 13px;
+            color: white;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        #brainrot-list .br-item img {
+            width: 32px;
+            height: 32px;
+            border-radius: 6px;
+            object-fit: cover;
+        }
+        .rarity-Обычный { border-left: 4px solid #aaa; }
+        .rarity-Редкий { border-left: 4px solid #4a90d9; }
+        .rarity-Эпический { border-left: 4px solid #9b59b6; }
+        .rarity-Легендарный { border-left: 4px solid #f1c40f; }
+        .rarity-Мифический { border-left: 4px solid #e74c3c; }
+        .toolbar-row {
+            display: flex;
+            gap: 8px;
+            margin-top: 8px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .toolbar-row button {
+            background: #3a3a5e;
+            border: 1px solid #666;
+            color: white;
+            padding: 8px 12px;
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: bold;
+            cursor: pointer;
+            pointer-events: auto;
+        }
+        #hint {
+            position: fixed;
+            bottom: 4px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 11px;
+            color: rgba(255,255,255,0.4);
+            z-index: 5;
+            pointer-events: none;
+            text-align: center;
+            white-space: nowrap;
+        }
+        #start-screen {
+            position: fixed;
+            inset: 0;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            z-index: 300;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            color: white;
+        }
+        #start-screen h1 {
+            font-size: 36px;
+            margin-bottom: 8px;
+            background: linear-gradient(90deg, #ffd700, #ff6b35);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        #start-screen .subtitle {
+            color: #aaa;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+        #start-screen .start-box {
+            background: rgba(255,255,255,0.08);
+            border-radius: 20px;
+            padding: 24px;
+            width: 100%;
+            max-width: 360px;
+            border: 1px solid rgba(255,255,255,0.15);
+        }
+        #start-screen input {
+            width: 100%;
+            padding: 14px;
+            border-radius: 12px;
+            border: 1px solid #555;
+            background: #2a2a40;
+            color: white;
+            font-size: 16px;
+            margin-bottom: 12px;
+            outline: none;
+        }
+        #start-screen button {
+            width: 100%;
+            padding: 14px;
+            border-radius: 12px;
+            border: none;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-bottom: 10px;
+            transition: 0.1s;
+        }
+        .btn-host { background: #ff6b35; color: white; }
+        .btn-join { background: #4a90d9; color: white; }
+        .btn-offline { background: #2a6e2a; color: white; }
+        #start-screen button:active { transform: scale(0.97); }
+        .divider {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 14px 0;
+            color: #666;
+            font-size: 12px;
+        }
+        .divider::before, .divider::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: #444;
+        }
+        #admin-btn {
+            position: fixed;
+            top: 10px;
+            right: 10px;
+            background: linear-gradient(135deg, #ffd700, #ff8c00);
+            color: #1a1a2e;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            z-index: 50;
+            display: none;
+            box-shadow: 0 4px 0 #b8860b;
+        }
+        #admin-btn:active { transform: translateY(2px); box-shadow: 0 2px 0 #b8860b; }
+        #admin-panel {
+            position: fixed;
+            top: 60px;
+            right: 10px;
+            width: 300px;
+            max-height: 70vh;
+            background: rgba(20,20,40,0.95);
+            border-radius: 16px;
+            padding: 12px;
+            z-index: 55;
+            display: none;
+            color: white;
+            border: 1px solid #ffd70088;
+            backdrop-filter: blur(10px);
+            overflow-y: auto;
+        }
+        #admin-panel .admin-tabs {
+            display: flex;
+            gap: 4px;
+            margin-bottom: 10px;
+        }
+        #admin-panel .admin-tab {
+            flex: 1;
+            padding: 8px;
+            background: #2a2a40;
+            border: 1px solid #555;
+            border-radius: 8px;
+            color: white;
+            font-size: 12px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        #admin-panel .admin-tab.active {
+            background: #ff6b35;
+            border-color: #ff6b35;
+        }
+        #admin-panel .admin-section { display: none; }
+        #admin-panel .admin-section.active { display: block; }
+        .admin-action {
+            display: block;
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 6px;
+            background: #3a3a5e;
+            border: 1px solid #666;
+            border-radius: 8px;
+            color: white;
+            font-size: 13px;
+            cursor: pointer;
+            text-align: left;
+        }
+        .admin-action:active { background: #4a4a7e; }
+        .admin-player-item {
+            padding: 8px;
+            background: rgba(255,255,255,0.06);
+            border-radius: 8px;
+            margin-bottom: 6px;
+            font-size: 12px;
+        }
+        .admin-player-item .name { font-weight: bold; margin-bottom: 4px; }
+        .admin-player-item button {
+            padding: 4px 8px;
+            margin-right: 4px;
+            font-size: 11px;
+            border-radius: 6px;
+            border: none;
+            cursor: pointer;
+            color: white;
+        }
+        .btn-give { background: #2a6e2a; }
+        .btn-size { background: #4a90d9; }
+        .btn-kick { background: #c0392b; }
+        #chat-container {
+            position: fixed;
+            top: 100px;
+            left: 10px;
+            width: 220px;
+            z-index: 30;
+            pointer-events: auto;
+        }
+        #chat-messages {
+            max-height: 160px;
+            overflow-y: auto;
+            background: rgba(0,0,0,0.55);
+            border-radius: 10px 10px 0 0;
+            padding: 6px;
+            font-size: 12px;
+            color: white;
+            backdrop-filter: blur(4px);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-bottom: none;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+        #chat-messages .msg {
+            word-wrap: break-word;
+            padding: 2px 4px;
+            border-radius: 4px;
+            background: rgba(255,255,255,0.05);
+        }
+        #chat-messages .msg .author {
+            color: #ffd700;
+            font-weight: bold;
+            margin-right: 4px;
+        }
+        #chat-messages .msg.system {
+            color: #4a90d9;
+            font-style: italic;
+        }
+        #chat-input-row {
+            display: flex;
+            background: rgba(0,0,0,0.65);
+            border-radius: 0 0 10px 10px;
+            border: 1px solid rgba(255,255,255,0.1);
+            border-top: none;
+        }
+        #chat-input {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: white;
+            padding: 8px;
+            font-size: 12px;
+            outline: none;
+        }
+        #chat-send-btn {
+            background: #ff6b35;
+            border: none;
+            color: white;
+            padding: 8px 12px;
+            border-radius: 0 0 10px 0;
+            font-size: 12px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        #chat-toggle {
+            background: rgba(0,0,0,0.65);
+            border: 1px solid rgba(255,255,255,0.1);
+            color: white;
+            padding: 6px 12px;
+            border-radius: 10px;
+            font-size: 12px;
+            cursor: pointer;
+            margin-top: 4px;
+            backdrop-filter: blur(4px);
+        }
+        #event-banner {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(255, 107, 53, 0.95);
+            color: white;
+            padding: 20px 40px;
+            border-radius: 16px;
+            font-size: 22px;
+            font-weight: bold;
+            z-index: 200;
+            text-align: center;
+            display: none;
+            box-shadow: 0 0 40px rgba(255,107,53,0.6);
+            pointer-events: none;
+            animation: pulse 1s infinite alternate;
+        }
+        @keyframes pulse {
+            from { transform: translate(-50%, -50%) scale(1); }
+            to { transform: translate(-50%, -50%) scale(1.05); }
+        }
+        #connection-status {
+            position: fixed;
+            bottom: 8px;
+            right: 10px;
+            background: rgba(0,0,0,0.6);
+            color: #aaa;
+            padding: 4px 10px;
+            border-radius: 8px;
+            font-size: 11px;
+            z-index: 40;
+            pointer-events: none;
+        }
+        #connection-status.connected { color: #4ae04a; }
+        #connection-status.error { color: #e04a4a; }
+        @media (max-width: 600px) {
+            .action-btn { width: 58px; height: 58px; font-size: 11px; }
+            #joystick-zone { width: 110px; height: 110px; }
+            #joystick-knob { width: 48px; height: 48px; }
+            .block-btn { width: 44px; height: 44px; font-size: 16px; }
+            #brainrot-list { width: 140px; top: 140px; }
+            #chat-container { width: 170px; top: 90px; }
+            #chat-messages { max-height: 120px; }
+            #admin-panel { width: 260px; }
+            #start-screen h1 { font-size: 28px; }
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container"></div>
+
+    <div id="start-screen">
+        <h1>КРОПСЫ 3D</h1>
+        <div class="subtitle">Мультиплеер · Конструктор · Брейнроты</div>
+        <div class="start-box">
+            <input type="text" id="nickname-input" placeholder="Ваш никнейм" maxlength="16" value="Игрок">
+            <button class="btn-host" id="btn-create-room">👑 Создать комнату (Хост)</button>
+            <div class="divider">или войти по коду</div>
+            <input type="text" id="room-code-input" placeholder="Код комнаты (4 цифры)" maxlength="4" inputmode="numeric">
+            <button class="btn-join" id="btn-join-room">🔗 Войти в комнату</button>
+            <div class="divider">или</div>
+            <button class="btn-offline" id="btn-offline">🎮 Играть офлайн</button>
+        </div>
+    </div>
+
+    <div id="hud">
+        <div>
+            <div class="hud-panel" id="crops-display">
+                <span class="crops-icon"></span>
+                <span id="crops-value">100</span>
+            </div>
+            <button id="mode-btn" style="display:none;">Режим: Конструктор</button>
+            <select id="template-selector" style="display:none;">
+                <option value="bases">Базы и конвейер</option>
+                <option value="wave">Волна и укрытия</option>
+            </select>
+        </div>
+        <div class="toolbar-row" id="toolbar-row">
+            <button id="new-brainrot-btn" style="display:none;">+ Брейнрот</button>
+            <button id="toggle-list-btn" style="display:none;">Список</button>
+        </div>
+    </div>
+
+    <button id="admin-btn">👑 Админ</button>
+    <div id="admin-panel">
+        <div class="admin-tabs">
+            <button class="admin-tab active" data-tab="items">Предметы</button>
+            <button class="admin-tab" data-tab="events">Ивенты</button>
+            <button class="admin-tab" data-tab="players">Игроки</button>
+        </div>
+        <div class="admin-section active" id="admin-items">
+            <button class="admin-action" data-admin="mega_bat">🏏 Мега-бита (выбивает брейнротов)</button>
+            <button class="admin-action" data-admin="fly">🕊️ Флай / Полет</button>
+            <button class="admin-action" data-admin="superspeed">⚡ Супер-скорость x3</button>
+        </div>
+        <div class="admin-section" id="admin-events">
+            <button class="admin-action" data-admin="spawn_mif">💎 Заспавнить Мифика</button>
+            <button class="admin-action" data-admin="mega_wave">🌊 Мега-Волна x3</button>
+            <button class="admin-action" data-admin="remove_shields">🛡️ Снять все щиты на 15 сек</button>
+            <button class="admin-action" data-admin="rain">🌧️ Кропсовый дождь (+10,000 всем)</button>
+        </div>
+        <div class="admin-section" id="admin-players-list"></div>
+    </div>
+
+    <div id="brainrot-list"></div>
+
+    <div id="build-panel" style="display:none;">
+        <button class="block-btn" data-type="wall" title="Стена">🧱<span class="label">Стена</span></button>
+        <button class="block-btn" data-type="shelter" title="Укрытие">🛡️<span class="label">Укрытие</span></button>
+        <button class="block-btn" data-type="base" title="Плита базы">⬜<span class="label">База</span></button>
+        <button class="block-btn" data-type="conveyor" title="Конвейер">⏩<span class="label">Конвейер</span></button>
+        <button class="block-btn" data-type="spawner" title="Спавнер">🌀<span class="label">Спавнер</span></button>
+        <button class="block-btn" data-type="eraser" title="Ластик">🧹<span class="label">Ластик</span></button>
+    </div>
+
+    <div id="action-buttons" style="display:none;">
+        <button class="action-btn" id="jump-btn">Прыжок</button>
+        <button class="action-btn" id="action-btn-main">Действие<br>(E)</button>
+        <button class="action-btn" id="place-btn">Блок<br>(RT)</button>
+    </div>
+
+    <div id="joystick-zone" style="display:none;">
+        <div id="joystick-base">
+            <div id="joystick-knob"></div>
+        </div>
+    </div>
+
+    <div id="chat-container" style="display:none;">
+        <div id="chat-messages"></div>
+        <div id="chat-input-row">
+            <input type="text" id="chat-input" placeholder="Сообщение..." maxlength="80">
+            <button id="chat-send-btn">→</button>
+        </div>
+        <button id="chat-toggle">Свернуть чат</button>
+    </div>
+
+    <div id="event-banner"></div>
+
+    <div id="connection-status">Офлайн</div>
+
+    <div id="modal-overlay">
+        <div id="modal-content">
+            <h2>Создать Брейнрота</h2>
+            <div class="form-group">
+                <label>Картинка (сжимается до 128×128)</label>
+                <input type="file" id="br-image" accept="image/*">
+            </div>
+            <div class="form-group">
+                <label>Название</label>
+                <input type="text" id="br-name" placeholder="Например: Сигма" maxlength="24">
+            </div>
+            <div class="form-group">
+                <label>Редкость</label>
+                <select id="br-rarity">
+                    <option value="Обычный">Обычный (60%)</option>
+                    <option value="Редкий">Редкий (25%)</option>
+                    <option value="Эпический">Эпический (10%)</option>
+                    <option value="Легендарный">Легендарный (4%)</option>
+                    <option value="Мифический">Мифический (1%)</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Цена (Кропсы)</label>
+                <input type="number" id="br-price" value="50" min="0" step="1">
+            </div>
+            <div class="form-group">
+                <label>Доход (Кропсов/сек)</label>
+                <input type="number" id="br-income" value="1" min="0" step="0.1">
+            </div>
+            <div class="modal-actions">
+                <button class="btn-secondary" id="modal-cancel">Отмена</button>
+                <button class="btn-primary" id="modal-save">Создать</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+        }
+    }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+
+        // ============================================================
+        // ГЛОБАЛЬНЫЕ ПЕРЕМЕННЫЕ
+        // ============================================================
+        let peer = null;
+        let conn = null;
+        let connections = [];
+        let isHost = false;
+        let myNickname = 'Игрок';
+        let myId = null;
+        let roomCode = null;
+        let onlineMode = false;
+        let offlineMode = false;
+
+        const playerStates = new Map();
+        const brainrotWorld = new Map();
+        const baseStates = new Map();
+        const otherPlayerMeshes = new Map(); // объявлено ДО использования (TDZ fix)
+
+        let lastNetworkTick = 0;
+        const NETWORK_RATE = 50;
+
+        let gameTime = 0;
+        let lastIncomeTime = 0;
+        let lastSpawnTime = 0;
+
+        // ============================================================
+        // СЦЕНА
+        // ============================================================
+        const container = document.getElementById('game-container');
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        container.appendChild(renderer.domElement);
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x87ceeb);
+        scene.fog = new THREE.Fog(0x87ceeb, 40, 120);
+
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 200);
+
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+        scene.add(ambientLight);
+
+        const dirLight = new THREE.DirectionalLight(0xffffff, 1.4);
+        dirLight.position.set(20, 40, 20);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 2048;
+        dirLight.shadow.mapSize.height = 2048;
+        dirLight.shadow.camera.near = 1;
+        dirLight.shadow.camera.far = 120;
+        dirLight.shadow.camera.left = -50;
+        dirLight.shadow.camera.right = 50;
+        dirLight.shadow.camera.top = 50;
+        dirLight.shadow.camera.bottom = -50;
+        dirLight.shadow.bias = -0.0005;
+        scene.add(dirLight);
+
+        const skyGeo = new THREE.SphereGeometry(150, 16, 12);
+        const skyMat = new THREE.ShaderMaterial({
+            uniforms: {
+                topColor: { value: new THREE.Color(0x1e90ff) },
+                bottomColor: { value: new THREE.Color(0x87ceeb) }
+            },
+            vertexShader: `
+                varying vec3 vWorldPosition;
+                void main() {
+                    vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+                    vWorldPosition = worldPosition.xyz;
+                    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+                }
+            `,
+            fragmentShader: `
+                uniform vec3 topColor;
+                uniform vec3 bottomColor;
+                varying vec3 vWorldPosition;
+                void main() {
+                    float h = normalize(vWorldPosition).y;
+                    gl_FragColor = vec4(mix(bottomColor, topColor, max(h, 0.0)), 1.0);
+                }
+            `,
+            side: THREE.BackSide
+        });
+        scene.add(new THREE.Mesh(skyGeo, skyMat));
+
+        const platformSize = 60;
+        const gridStep = 2;
+
+        const floorGeo = new THREE.BoxGeometry(platformSize, 1, platformSize);
+        const floorMat = new THREE.MeshStandardMaterial({ color: 0x5a9e4b, roughness: 0.9 });
+        const floor = new THREE.Mesh(floorGeo, floorMat);
+        floor.position.y = -0.5;
+        floor.receiveShadow = true;
+        scene.add(floor);
+
+        const gridHelper = new THREE.GridHelper(platformSize, platformSize / gridStep, 0x3a7a2e, 0x4a8e3e);
+        gridHelper.position.y = 0.01;
+        scene.add(gridHelper);
+
+        const edgeMat = new THREE.MeshStandardMaterial({ color: 0x3a5a3a, roughness: 0.8 });
+        const edgeThickness = 0.5;
+        for (let i = 0; i < 4; i++) {
+            const edgeGeo = new THREE.BoxGeometry(
+                i < 2 ? platformSize : edgeThickness,
+                1.2,
+                i < 2 ? edgeThickness : platformSize
+            );
+            const edge = new THREE.Mesh(edgeGeo, edgeMat);
+            edge.position.y = 0.1;
+            if (i === 0) edge.position.z = -platformSize / 2;
+            if (i === 1) edge.position.z = platformSize / 2;
+            if (i === 2) edge.position.x = -platformSize / 2;
+            if (i === 3) edge.position.x = platformSize / 2;
+            edge.receiveShadow = true;
+            edge.castShadow = true;
+            scene.add(edge);
+        }
+
+        // ============================================================
+        // ИГРОК
+        // ============================================================
+        const playerGroup = new THREE.Group();
+        playerGroup.position.set(0, 1, 0);
+
+        const skinMat = new THREE.MeshStandardMaterial({ color: 0xffcc99, roughness: 0.7 });
+        const torsoMat = new THREE.MeshStandardMaterial({ color: 0x3498db, roughness: 0.7 });
+        const pantsMat = new THREE.MeshStandardMaterial({ color: 0x2c3e50, roughness: 0.8 });
+
+        const torso = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.4, 0.6), torsoMat);
+        torso.position.y = 1.2;
+        torso.castShadow = true;
+        playerGroup.add(torso);
+
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.8, 0.8), skinMat);
+        head.position.y = 2.3;
+        head.castShadow = true;
+        playerGroup.add(head);
+
+        const eyeGeo = new THREE.BoxGeometry(0.12, 0.16, 0.05);
+        const eyeMat = new THREE.MeshStandardMaterial({ color: 0x111111 });
+        const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
+        eyeL.position.set(-0.2, 2.35, 0.42);
+        playerGroup.add(eyeL);
+        const eyeR = new THREE.Mesh(eyeGeo, eyeMat);
+        eyeR.position.set(0.2, 2.35, 0.42);
+        playerGroup.add(eyeR);
+
+        const armGeo = new THREE.BoxGeometry(0.4, 1.3, 0.4);
+        const armL = new THREE.Mesh(armGeo, skinMat);
+        armL.position.set(-0.85, 1.25, 0);
+        armL.castShadow = true;
+        playerGroup.add(armL);
+        const armR = new THREE.Mesh(armGeo, skinMat);
+        armR.position.set(0.85, 1.25, 0);
+        armR.castShadow = true;
+        playerGroup.add(armR);
+
+        const legGeo = new THREE.BoxGeometry(0.45, 1.2, 0.45);
+        const legL = new THREE.Mesh(legGeo, pantsMat);
+        legL.position.set(-0.32, 0.1, 0);
+        legL.castShadow = true;
+        playerGroup.add(legL);
+        const legR = new THREE.Mesh(legGeo, pantsMat);
+        legR.position.set(0.32, 0.1, 0);
+        legR.castShadow = true;
+        playerGroup.add(legR);
+
+        scene.add(playerGroup);
+
+        const player = {
+            group: playerGroup,
+            velocity: new THREE.Vector3(),
+            onGround: true,
+            speed: 8,
+            baseSpeed: 8,
+            jumpForce: 9,
+            gravity: 25,
+            radius: 0.6,
+            height: 2.6,
+            limbs: { armL, armR, legL, legR },
+            walkPhase: 0,
+            heldBrainrot: null,
+            hasMegaBat: false,
+            isFlying: false,
+            superSpeed: false,
+            scale: 1
+        };
+
+        // ============================================================
+        // КАМЕРА
+        // ============================================================
+        const cameraState = {
+            yaw: Math.PI,
+            pitch: 0.35,
+            distance: 9,
+            targetYaw: Math.PI,
+            targetPitch: 0.35,
+            sensitivity: 0.004
+        };
+
+        function updateCamera(dt) {
+            cameraState.yaw += (cameraState.targetYaw - cameraState.yaw) * Math.min(1, dt * 12);
+            cameraState.pitch += (cameraState.targetPitch - cameraState.pitch) * Math.min(1, dt * 12);
+
+            const px = player.group.position.x;
+            const py = player.group.position.y + 2.2;
+            const pz = player.group.position.z;
+
+            const camX = px + Math.sin(cameraState.yaw) * Math.cos(cameraState.pitch) * cameraState.distance;
+            const camY = py + Math.sin(cameraState.pitch) * cameraState.distance;
+            const camZ = pz + Math.cos(cameraState.yaw) * Math.cos(cameraState.pitch) * cameraState.distance;
+
+            camera.position.set(camX, camY, camZ);
+            camera.lookAt(px, py - 0.3, pz);
+        }
+
+        // ============================================================
+        // ВВОД
+        // ============================================================
+        const input = {
+            moveX: 0,
+            moveZ: 0,
+            keys: {},
+            gamepad: null,
+            jumpQueued: false,
+            actionQueued: false,
+            placeQueued: false,
+            _actionHeld: false,
+            _placeHeld: false
+        };
+
+        window.addEventListener('keydown', (e) => {
+            input.keys[e.code] = true;
+            if (e.code === 'Space') {
+                e.preventDefault();
+                input.jumpQueued = true;
+            }
+            if (e.code === 'KeyE') {
+                input.actionQueued = true;
+            }
+            if (e.code === 'Enter') {
+                const chatInput = document.getElementById('chat-input');
+                if (document.activeElement !== chatInput && chatInput) {
+                    chatInput.focus();
+                    e.preventDefault();
+                }
+            }
+        });
+        window.addEventListener('keyup', (e) => {
+            input.keys[e.code] = false;
+        });
+
+        let mouseDown = false;
+        const isTouchDevice = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+
+        renderer.domElement.addEventListener('mousedown', (e) => {
+            if (e.button === 2 || e.button === 0) mouseDown = true;
+        });
+        window.addEventListener('mouseup', () => { mouseDown = false; });
+        window.addEventListener('mousemove', (e) => {
+            if (mouseDown && !isTouchDevice) {
+                cameraState.targetYaw -= e.movementX * cameraState.sensitivity;
+                cameraState.targetPitch = Math.max(-0.2, Math.min(1.2, cameraState.targetPitch + e.movementY * cameraState.sensitivity));
+            }
+        });
+        renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+
+        const joystickZone = document.getElementById('joystick-zone');
+        const joystickKnob = document.getElementById('joystick-knob');
+        const joystickBase = document.getElementById('joystick-base');
+        let joystickActive = false;
+        let joystickTouchId = null;
+        let joystickCenter = { x: 0, y: 0 };
+        const joystickMaxDist = 50;
+
+        function getJoystickCenter() {
+            const rect = joystickBase.getBoundingClientRect();
+            return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+        }
+
+        joystickZone.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            if (joystickActive) return;
+            const touch = e.changedTouches[0];
+            joystickTouchId = touch.identifier;
+            joystickActive = true;
+            joystickCenter = getJoystickCenter();
+        }, { passive: false });
+
+        window.addEventListener('touchmove', (e) => {
+            for (const touch of e.changedTouches) {
+                if (touch.identifier === joystickTouchId && joystickActive) {
+                    e.preventDefault();
+                    const dx = touch.clientX - joystickCenter.x;
+                    const dy = touch.clientY - joystickCenter.y;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+                    const clampedDist = Math.min(dist, joystickMaxDist);
+                    const angle = Math.atan2(dy, dx);
+                    const kx = Math.cos(angle) * clampedDist;
+                    const ky = Math.sin(angle) * clampedDist;
+                    joystickKnob.style.transform = `translate(calc(-50% + ${kx}px), calc(-50% + ${ky}px))`;
+                    input.moveX = Math.max(-1, Math.min(1, dx / joystickMaxDist));
+                    input.moveZ = Math.max(-1, Math.min(1, dy / joystickMaxDist));
+                }
+            }
+        }, { passive: false });
+
+        function resetJoystick() {
+            joystickActive = false;
+            joystickTouchId = null;
+            joystickKnob.style.transform = 'translate(-50%, -50%)';
+            if (!input.gamepad) {
+                input.moveX = 0;
+                input.moveZ = 0;
+            }
+        }
+
+        window.addEventListener('touchend', (e) => {
+            for (const touch of e.changedTouches) {
+                if (touch.identifier === joystickTouchId) resetJoystick();
+            }
+        });
+        window.addEventListener('touchcancel', resetJoystick);
+
+        let cameraTouchId = null;
+        let lastCameraTouch = { x: 0, y: 0 };
+
+        renderer.domElement.addEventListener('touchstart', (e) => {
+            for (const touch of e.changedTouches) {
+                if (touch.clientX > window.innerWidth * 0.35 && cameraTouchId === null) {
+                    cameraTouchId = touch.identifier;
+                    lastCameraTouch = { x: touch.clientX, y: touch.clientY };
+                }
+            }
+        }, { passive: true });
+
+        window.addEventListener('touchmove', (e) => {
+            for (const touch of e.changedTouches) {
+                if (touch.identifier === cameraTouchId) {
+                    const dx = touch.clientX - lastCameraTouch.x;
+                    const dy = touch.clientY - lastCameraTouch.y;
+                    cameraState.targetYaw -= dx * cameraState.sensitivity * 1.5;
+                    cameraState.targetPitch = Math.max(-0.2, Math.min(1.2, cameraState.targetPitch + dy * cameraState.sensitivity * 1.5));
+                    lastCameraTouch = { x: touch.clientX, y: touch.clientY };
+                }
+            }
+        }, { passive: true });
+
+        window.addEventListener('touchend', (e) => {
+            for (const touch of e.changedTouches) {
+                if (touch.identifier === cameraTouchId) cameraTouchId = null;
+            }
+        });
+
+        function updateGamepad() {
+            const gp = navigator.getGamepads ? navigator.getGamepads()[0] : null;
+            if (!gp) {
+                input.gamepad = null;
+                return;
+            }
+            input.gamepad = gp;
+
+            const deadzone = 0.15;
+            const lx = Math.abs(gp.axes[0]) > deadzone ? gp.axes[0] : 0;
+            const ly = Math.abs(gp.axes[1]) > deadzone ? gp.axes[1] : 0;
+            // #3: геймпад перезаписывает движение только если стик реально отклонён
+            if (lx !== 0 || ly !== 0) {
+                input.moveX = lx;
+                input.moveZ = ly;
+            } else if (!joystickActive) {
+                input.moveX = 0;
+                input.moveZ = 0;
+            }
+
+            const rx = Math.abs(gp.axes[2]) > deadzone ? gp.axes[2] : 0;
+            const ry = Math.abs(gp.axes[3]) > deadzone ? gp.axes[3] : 0;
+            if (Math.abs(rx) > 0) cameraState.targetYaw -= rx * 0.05;
+            if (Math.abs(ry) > 0) cameraState.targetPitch = Math.max(-0.2, Math.min(1.2, cameraState.targetPitch + ry * 0.05));
+
+            if (gp.buttons[0] && gp.buttons[0].pressed) input.jumpQueued = true;
+            if (gp.buttons[2] && gp.buttons[2].pressed) {
+                if (!input._actionHeld) {
+                    input.actionQueued = true;
+                    input._actionHeld = true;
+                }
+            } else input._actionHeld = false;
+            if (gp.buttons[7] && gp.buttons[7].pressed) {
+                if (!input._placeHeld) {
+                    input.placeQueued = true;
+                    input._placeHeld = true;
+                }
+            } else input._placeHeld = false;
+        }
+
+        document.getElementById('jump-btn').addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            input.jumpQueued = true;
+        }, { passive: false });
+
+        document.getElementById('action-btn-main').addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            input.actionQueued = true;
+        }, { passive: false });
+
+        document.getElementById('place-btn').addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            input.placeQueued = true;
+        }, { passive: false });
+
+        // ============================================================
+        // СОСТОЯНИЕ
+        // ============================================================
+        const gameState = {
+            mode: 'constructor',
+            template: 'bases',
+            selectedBlockType: 'wall',
+            crops: 100,
+            brainrots: [],
+            placedBlocks: [],
+            flying: false,
+            speedMultiplier: 1,
+            waveActive: false,
+            waveX: -40,
+            waveSpeed: 0,
+            megaWave: false,
+            allShieldsRemovedUntil: 0
+        };
+
+        // ============================================================
+        // АНТИМАТ
+        // ============================================================
+        const badWords = [
+            'шлюха', 'еблан', 'блять', 'хуе', 'хуй', 'секс', 'пизд', 'ебал', 'ебат', 'сука',
+            'мудак', 'долбоеб', 'пидор', 'гандон', 'залупа', 'жопа', 'срать', 'говно', 'нахуй'
+        ];
+
+        function normalizeText(text) {
+            return text.toLowerCase()
+                .replace(/0/g, 'о')
+                .replace(/@/g, 'а')
+                .replace(/[aeopcxyk]/g, (c) => {
+                    const map = { a: 'а', e: 'е', o: 'о', p: 'р', c: 'с', x: 'х', y: 'у', k: 'к' };
+                    return map[c] || c;
+                })
+                .replace(/\s+/g, '')
+                .replace(/[^а-яa-z]/g, '');
+        }
+
+        function censorText(text) {
+            let result = text;
+            for (const word of badWords) {
+                const regex = new RegExp(word.split('').join('\\s*'), 'gi');
+                result = result.replace(regex, '***');
+            }
+            const normalized = normalizeText(text);
+            for (const word of badWords) {
+                if (normalized.includes(word)) {
+                    result = '***';
+                    break;
+                }
+            }
+            return result;
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // ============================================================
+        // ЧАТ
+        // ============================================================
+        const chatMessages = document.getElementById('chat-messages');
+        const chatInput = document.getElementById('chat-input');
+        const chatSendBtn = document.getElementById('chat-send-btn');
+        const chatToggle = document.getElementById('chat-toggle');
+        let chatCollapsed = false;
+
+        chatToggle.addEventListener('click', () => {
+            chatCollapsed = !chatCollapsed;
+            chatMessages.style.display = chatCollapsed ? 'none' : 'flex';
+            document.getElementById('chat-input-row').style.display = chatCollapsed ? 'none' : 'flex';
+            chatToggle.textContent = chatCollapsed ? 'Развернуть чат' : 'Свернуть чат';
+        });
+
+        function addChatMessage(text, author = null, system = false) {
+            const div = document.createElement('div');
+            div.className = 'msg' + (system ? ' system' : '');
+            if (system) {
+                div.textContent = text;
+            } else {
+                const authorSpan = document.createElement('span');
+                authorSpan.className = 'author';
+                authorSpan.textContent = (author || '???') + ':';
+                div.appendChild(authorSpan);
+                div.appendChild(document.createTextNode(censorText(text)));
+            }
+            chatMessages.appendChild(div);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+            if (chatMessages.children.length > 50) {
+                chatMessages.removeChild(chatMessages.firstChild);
+            }
+        }
+
+        function sendChatMessage() {
+            const text = chatInput.value.trim();
+            if (!text) return;
+            chatInput.value = '';
+            if (onlineMode && conn && conn.open) {
+                conn.send({ type: 'chat', nickname: myNickname, text: text });
+            } else {
+                addChatMessage(text, myNickname);
+            }
+        }
+
+        chatSendBtn.addEventListener('click', sendChatMessage);
+        chatInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                sendChatMessage();
+                chatInput.blur();
+            }
+            e.stopPropagation();
+        });
+
+        // ============================================================
+        // СЕТЬ
+        // ============================================================
+        const connectionStatus = document.getElementById('connection-status');
+
+        function setConnectionStatus(text, cls = '') {
+            connectionStatus.textContent = text;
+            connectionStatus.className = cls;
+        }
+
+        function generateRoomCode() {
+            return Math.floor(1000 + Math.random() * 9000).toString();
+        }
+
+        function createPlayerMeshForOther(id, nickname, position, rotation) {
+            if (id === myId) return;
+            if (otherPlayerMeshes.has(id)) return;
+            try {
+                const group = new THREE.Group();
+
+                const bodyMat = new THREE.MeshStandardMaterial({ color: 0x9b59b6, roughness: 0.7 });
+                const headMat = new THREE.MeshStandardMaterial({ color: 0xffcc99, roughness: 0.7 });
+
+                const body = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.4, 0.6), bodyMat);
+                body.position.y = 1.2;
+                body.castShadow = true;
+                group.add(body);
+
+                const headM = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.8, 0.8), headMat);
+                headM.position.y = 2.3;
+                headM.castShadow = true;
+                group.add(headM);
+
+                const canvas = document.createElement('canvas');
+                canvas.width = 256;
+                canvas.height = 64;
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = 'rgba(0,0,0,0.6)';
+                ctx.fillRect(0, 0, 256, 64);
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 28px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(nickname, 128, 32);
+                const texture = new THREE.CanvasTexture(canvas);
+                const spriteMat = new THREE.SpriteMaterial({ map: texture, depthTest: false });
+                const sprite = new THREE.Sprite(spriteMat);
+                sprite.scale.set(3, 0.75, 1);
+                sprite.position.y = 3.3;
+                group.add(sprite);
+
+                if (position) group.position.set(position.x, position.y, position.z);
+                if (rotation !== undefined) group.rotation.y = rotation;
+
+                scene.add(group);
+                otherPlayerMeshes.set(id, group);
+            } catch (e) {
+                console.warn('createPlayerMesh error:', e);
+            }
+        }
+
+        function updatePlayerMeshOther(id, ps) {
+            if (id === myId) return;
+            const mesh = otherPlayerMeshes.get(id);
+            if (!mesh) return;
+            try {
+                mesh.position.set(ps.position.x, ps.position.y, ps.position.z);
+                mesh.rotation.y = ps.rotation || 0;
+                if (ps.scale !== undefined && ps.scale !== 1) {
+                    mesh.scale.setScalar(ps.scale);
+                } else {
+                    mesh.scale.setScalar(1);
+                }
+            } catch (e) {
+                console.warn('updatePlayerMesh error:', e);
+            }
+        }
+
+        function removePlayerMeshOther(id) {
+            const mesh = otherPlayerMeshes.get(id);
+            if (mesh) {
+                scene.remove(mesh);
+                mesh.traverse(c => {
+                    if (c.geometry) c.geometry.dispose();
+                    if (c.material) {
+                        if (c.material.map) c.material.map.dispose();
+                        c.material.dispose();
+                    }
+                });
+                otherPlayerMeshes.delete(id);
+            }
+        }
+
+        function initHost() {
+            isHost = true;
+            roomCode = generateRoomCode();
+            const peerId = 'krops-host-' + roomCode;
+
+            try {
+                peer = new Peer(peerId, { debug: 1 });
+            } catch (e) {
+                alert('Ошибка PeerJS: ' + e.message);
+                return;
+            }
+
+            peer.on('open', (id) => {
+                myId = id;
+                setConnectionStatus('Хост · Код: ' + roomCode, 'connected');
+                onlineMode = true;
+                showGameUI();
+                addChatMessage('Комната создана! Код: ' + roomCode, null, true);
+                playerStates.set(myId, {
+                    nickname: myNickname,
+                    position: { x: 0, y: 1, z: 0 },
+                    rotation: 0,
+                    isHost: true,
+                    scale: 1
+                });
+            });
+
+            peer.on('connection', (connection) => {
+                connections.push(connection);
+                connection.on('data', (data) => {
+                    try {
+                        handleClientData(connection, data);
+                    } catch (e) {
+                        console.warn('handleClientData error:', e);
+                    }
+                });
+                connection.on('close', () => {
+                    connections = connections.filter(c => c !== connection);
+                    if (connection.playerId) {
+                        playerStates.delete(connection.playerId);
+                        removePlayerMeshOther(connection.playerId);
+                        broadcastLobby();
+                        updateAdminPlayersList();
+                        addChatMessage('Игрок отключился', null, true);
+                    }
+                });
+                connection.on('error', (err) => console.warn('Connection error:', err));
+            });
+
+            peer.on('error', (err) => {
+                console.error('Peer error:', err);
+                if (err.type === 'unavailable-id') {
+                    roomCode = generateRoomCode();
+                    alert('Код занят, пробуем другой: ' + roomCode);
+                    setTimeout(initHost, 500);
+                } else {
+                    setConnectionStatus('Ошибка соединения', 'error');
+                }
+            });
+
+            document.getElementById('admin-btn').style.display = 'block';
+            document.getElementById('chat-container').style.display = 'block';
+            updateAdminPlayersList();
+        }
+
+        function initClient(code) {
+            isHost = false;
+            roomCode = code;
+            const hostId = 'krops-host-' + code;
+
+            try {
+                peer = new Peer({ debug: 1 });
+            } catch (e) {
+                alert('Ошибка PeerJS: ' + e.message);
+                return;
+            }
+
+            peer.on('open', (id) => {
+                myId = id;
+                conn = peer.connect(hostId, { reliable: true });
+
+                conn.on('open', () => {
+                    setConnectionStatus('Подключено к ' + roomCode, 'connected');
+                    onlineMode = true;
+                    showGameUI();
+                    // #8/10: передаём myId в join, чтобы хост использовал его
+                    conn.send({ type: 'join', id: myId, nickname: myNickname });
+                    addChatMessage('Вы подключились к комнате ' + roomCode, null, true);
+                });
+
+                conn.on('data', (data) => {
+                    try {
+                        handleHostData(data);
+                    } catch (e) {
+                        console.warn('handleHostData error:', e);
+                    }
+                });
+
+                conn.on('close', () => {
+                    setConnectionStatus('Отключено', 'error');
+                    addChatMessage('Соединение с хостом потеряно', null, true);
+                });
+
+                conn.on('error', (err) => {
+                    console.error('Connection error:', err);
+                    setConnectionStatus('Ошибка соединения', 'error');
+                });
+            });
+
+            peer.on('error', (err) => {
+                console.error('Peer error:', err);
+                setConnectionStatus('Ошибка: ' + err.type, 'error');
+            });
+
+            document.getElementById('chat-container').style.display = 'block';
+        }
+
+        function handleClientData(connection, data) {
+            switch (data.type) {
+                case 'join': {
+                    // #8/10: используем переданный id, а не генерируем новый
+                    connection.playerId = data.id || ('client-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6));
+                    connection.nickname = data.nickname || 'Игрок';
+                    const newPs = {
+                        nickname: connection.nickname,
+                        position: { x: 0, y: 1, z: 0 },
+                        rotation: 0,
+                        scale: 1
+                    };
+                    playerStates.set(connection.playerId, newPs);
+                    createPlayerMeshForOther(connection.playerId, connection.nickname, newPs.position, 0);
+                    connection.send({
+                        type: 'map_data',
+                        brainrots: gameState.brainrots,
+                        placedBlocks: gameState.placedBlocks.map(b => ({ type: b.type, gridX: b.gridX, gridZ: b.gridZ })),
+                        template: gameState.template
+                    });
+                    // Отправляем новому игроку волну, если активна
+                    if (gameState.waveActive) {
+                        connection.send({ type: 'wave_update', active: true, x: gameState.waveX, speed: gameState.waveSpeed });
+                    }
+                    broadcastLobby();
+                    broadcastToOthers({
+                        type: 'player_joined',
+                        id: connection.playerId,
+                        nickname: connection.nickname
+                    }, connection);
+                    addChatMessage(connection.nickname + ' присоединился', null, true);
+                    updateAdminPlayersList();
+                    break;
+                }
+                case 'position': {
+                    if (connection.playerId && playerStates.has(connection.playerId)) {
+                        const ps = playerStates.get(connection.playerId);
+                        ps.position = data.position;
+                        ps.rotation = data.rotation;
+                        updatePlayerMeshOther(connection.playerId, ps);
+                        broadcastToOthers({
+                            type: 'player_update',
+                            id: connection.playerId,
+                            position: data.position,
+                            rotation: data.rotation
+                        }, connection);
+                    }
+                    break;
+                }
+                case 'chat': {
+                    const censored = censorText(data.text);
+                    broadcastToAll({ type: 'chat', nickname: data.nickname, text: censored });
+                    addChatMessage(censored, data.nickname);
+                    break;
+                }
+                case 'place_block': {
+                    // #48: валидация координат
+                    if (typeof data.gridX !== 'number' || typeof data.gridZ !== 'number' ||
+                        !isFinite(data.gridX) || !isFinite(data.gridZ)) break;
+                    placeBlock(data.blockType, data.gridX, data.gridZ, true);
+                    broadcastToOthers({
+                        type: 'block_placed',
+                        blockType: data.blockType,
+                        gridX: data.gridX,
+                        gridZ: data.gridZ
+                    }, connection);
+                    break;
+                }
+                case 'remove_block': {
+                    if (typeof data.gridX !== 'number' || typeof data.gridZ !== 'number') break;
+                    removeBlockAt(data.gridX, data.gridZ);
+                    broadcastToOthers({
+                        type: 'block_removed',
+                        gridX: data.gridX,
+                        gridZ: data.gridZ
+                    }, connection);
+                    break;
+                }
+            }
+        }
+
+        function handleHostData(data) {
+            switch (data.type) {
+                case 'map_data':
+                    loadMapData(data);
+                    break;
+                case 'lobby':
+                    data.players.forEach(p => {
+                        if (p.id === myId) return;
+                        if (!playerStates.has(p.id)) {
+                            playerStates.set(p.id, { nickname: p.nickname, position: { x: 0, y: 1, z: 0 }, rotation: 0, scale: 1 });
+                            createPlayerMeshForOther(p.id, p.nickname, { x: 0, y: 1, z: 0 }, 0);
+                        }
+                    });
+                    break;
+                case 'player_joined':
+                    if (data.id === myId) break;
+                    if (!playerStates.has(data.id)) {
+                        playerStates.set(data.id, { nickname: data.nickname, position: { x: 0, y: 1, z: 0 }, rotation: 0, scale: 1 });
+                        createPlayerMeshForOther(data.id, data.nickname, { x: 0, y: 1, z: 0 }, 0);
+                    }
+                    break;
+                case 'player_left':
+                    playerStates.delete(data.id);
+                    removePlayerMeshOther(data.id);
+                    break;
+                case 'player_update':
+                    if (data.id === myId) break;
+                    if (playerStates.has(data.id)) {
+                        const ps = playerStates.get(data.id);
+                        ps.position = data.position;
+                        ps.rotation = data.rotation;
+                        updatePlayerMeshOther(data.id, ps);
+                    }
+                    break;
+                case 'chat':
+                    addChatMessage(data.text, data.nickname);
+                    break;
+                case 'system':
+                    addChatMessage(data.text, null, true);
+                    break;
+                case 'event':
+                    showEventBanner(data.text);
+                    break;
+                case 'wave_update':
+                    gameState.waveActive = data.active;
+                    gameState.waveX = data.x;
+                    gameState.waveSpeed = data.speed;
+                    // #52: клиенты тоже показывают/скрывают волну
+                    waveMesh.visible = data.active;
+                    if (data.active) waveMesh.position.x = data.x;
+                    break;
+                case 'block_placed':
+                    placeBlock(data.blockType, data.gridX, data.gridZ, true);
+                    break;
+                case 'block_removed':
+                    removeBlockAt(data.gridX, data.gridZ);
+                    break;
+                case 'brainrot_created':
+                    gameState.brainrots.push(data.brainrot);
+                    addBrainrotToWorld(data.brainrot);
+                    updateBrainrotList();
+                    break;
+                case 'admin_give':
+                    if (data.targetId === myId) {
+                        gameState.crops += data.amount;
+                        addChatMessage('👑 Вам выдано ' + data.amount + ' кропсов!', null, true);
+                    }
+                    break;
+                case 'admin_give_all':
+                    gameState.crops += data.amount;
+                    addChatMessage('👑 Всем выдано ' + data.amount + ' кропсов!', null, true);
+                    break;
+                case 'admin_size':
+                    if (data.targetId === myId) {
+                        player.scale = data.scale;
+                        player.group.scale.setScalar(data.scale);
+                    } else if (playerStates.has(data.targetId)) {
+                        const ps = playerStates.get(data.targetId);
+                        ps.scale = data.scale;
+                        updatePlayerMeshOther(data.targetId, ps);
+                    }
+                    break;
+                case 'wave_hit': {
+                    // #5: волна смывает других игроков
+                    if (data.targetId === myId) {
+                        player.group.position.set(0, 1, 0);
+                        if (player.heldBrainrot) {
+                            player.heldBrainrot = null;
+                            addChatMessage('Волна смыла вашего брейнрота!', null, true);
+                        }
+                    }
+                    break;
+                }
+                case 'mega_bat_hit': {
+                    // #17: мега-бита откидывает
+                    if (data.targetId === myId) {
+                        player.group.position.x += data.knockback.x;
+                        player.group.position.z += data.knockback.z;
+                        if (player.heldBrainrot) {
+                            player.heldBrainrot = null;
+                            addChatMessage('Мега-бита выбила брейнрота!', null, true);
+                        }
+                        showEventBanner('🏏 Вас ударили!');
+                    }
+                    break;
+                }
+                case 'map_data_full':
+                    loadMapData(data);
+                    break;
+            }
+        }
+
+        function broadcastLobby() {
+            const players = [];
+            playerStates.forEach((ps, id) => {
+                players.push({ id, nickname: ps.nickname, isHost: ps.isHost || false });
+            });
+            broadcastToAll({ type: 'lobby', players });
+        }
+
+        function broadcastToAll(data) {
+            connections.forEach(c => {
+                try { if (c.open) c.send(data); } catch (e) { }
+            });
+        }
+
+        function broadcastToOthers(data, exclude) {
+            connections.forEach(c => {
+                try { if (c !== exclude && c.open) c.send(data); } catch (e) { }
+            });
+        }
+
+        // ============================================================
+        // UI
+        // ============================================================
+        function showGameUI() {
+            document.getElementById('start-screen').style.display = 'none';
+            document.getElementById('action-buttons').style.display = 'flex';
+            document.getElementById('joystick-zone').style.display = 'block';
+            document.getElementById('mode-btn').style.display = 'block';
+            document.getElementById('new-brainrot-btn').style.display = 'block';
+            document.getElementById('toggle-list-btn').style.display = 'block';
+            if (gameState.mode === 'constructor') {
+                document.getElementById('build-panel').style.display = 'flex';
+            }
+        }
+
+        document.getElementById('btn-create-room').addEventListener('click', () => {
+            myNickname = document.getElementById('nickname-input').value.trim() || 'Хост';
+            initHost();
+        });
+
+        document.getElementById('btn-join-room').addEventListener('click', () => {
+            myNickname = document.getElementById('nickname-input').value.trim() || 'Игрок';
+            const code = document.getElementById('room-code-input').value.trim();
+            if (code.length !== 4) {
+                alert('Введите 4-значный код комнаты');
+                return;
+            }
+            initClient(code);
+        });
+
+        document.getElementById('btn-offline').addEventListener('click', () => {
+            myNickname = document.getElementById('nickname-input').value.trim() || 'Игрок';
+            offlineMode = true;
+            showGameUI();
+            addChatMessage('Офлайн-режим.', null, true);
+            setConnectionStatus('Офлайн', '');
+            document.getElementById('chat-container').style.display = 'block';
+        });
+
+        // ============================================================
+        // РЕЖИМЫ
+        // ============================================================
+        const modeBtn = document.getElementById('mode-btn');
+        const templateSelector = document.getElementById('template-selector');
+        const buildPanel = document.getElementById('build-panel');
+
+        modeBtn.addEventListener('click', () => {
+            if (gameState.mode === 'constructor') {
+                gameState.mode = 'test';
+                modeBtn.textContent = 'Режим: Тест игры';
+                buildPanel.style.display = 'none';
+                templateSelector.style.display = 'block';
+                if (isHost) startWaveTimer();
+            } else {
+                gameState.mode = 'constructor';
+                modeBtn.textContent = 'Режим: Конструктор';
+                buildPanel.style.display = 'flex';
+                templateSelector.style.display = 'none';
+                stopWaveTimer();
+            }
+        });
+
+        templateSelector.addEventListener('change', (e) => {
+            gameState.template = e.target.value;
+            applyTemplate();
+            if (isHost) {
+                broadcastToAll({ type: 'system', text: 'Шаблон изменён на: ' + e.target.value });
+                broadcastToAll({
+                    type: 'map_data_full',
+                    brainrots: gameState.brainrots,
+                    placedBlocks: gameState.placedBlocks.map(b => ({ type: b.type, gridX: b.gridX, gridZ: b.gridZ })),
+                    template: gameState.template
+                });
+            }
+        });
+
+        // ============================================================
+        // БЛОКИ
+        // ============================================================
+        const blockDefs = {
+            wall: { color: 0x888888, size: [2, 2, 2], offsetY: 1, collider: true },
+            shelter: { color: 0x00ff88, size: [2, 2, 2], offsetY: 1, transparent: true, opacity: 0.35 },
+            base: { color: 0xffffff, size: [2, 0.3, 2], offsetY: 0.15 },
+            conveyor: { color: 0x333333, size: [2, 0.4, 2], offsetY: 0.2 },
+            spawner: { color: 0xaa44ff, size: [2, 1, 2], offsetY: 0.5 }
+        };
+
+        function createBlockMesh(type, x, z) {
+            const def = blockDefs[type];
+            if (!def) return null;
+            const geo = new THREE.BoxGeometry(def.size[0], def.size[1], def.size[2]);
+            const mat = new THREE.MeshStandardMaterial({
+                color: def.color,
+                transparent: def.transparent || false,
+                opacity: def.opacity || 1,
+                roughness: 0.6,
+                emissive: type === 'spawner' ? 0x440088 : (type === 'shelter' ? 0x004400 : 0x000000),
+                emissiveIntensity: type === 'spawner' ? 0.5 : (type === 'shelter' ? 0.3 : 0)
+            });
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.set(x, def.offsetY, z);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            mesh.userData = { type, gridX: x, gridZ: z };
+            scene.add(mesh);
+            return mesh;
+        }
+
+        function removeBlockAt(gx, gz) {
+            const existing = gameState.placedBlocks.find(b => b.gridX === gx && b.gridZ === gz);
+            if (existing) {
+                scene.remove(existing.mesh);
+                existing.mesh.geometry.dispose();
+                existing.mesh.material.dispose();
+                gameState.placedBlocks = gameState.placedBlocks.filter(b => b !== existing);
+            }
+        }
+
+        function placeBlock(type, worldX, worldZ, fromNetwork = false) {
+            // #48: защита от NaN
+            if (typeof worldX !== 'number' || typeof worldZ !== 'number' ||
+                !isFinite(worldX) || !isFinite(worldZ)) return;
+
+            const gx = Math.round(worldX / gridStep) * gridStep;
+            const gz = Math.round(worldZ / gridStep) * gridStep;
+            if (!isFinite(gx) || !isFinite(gz)) return;
+            if (Math.abs(gx) > platformSize / 2 - 1 || Math.abs(gz) > platformSize / 2 - 1) return;
+
+            // #7: при замене блока рассылаем block_removed старого
+            const existing = gameState.placedBlocks.find(b => b.gridX === gx && b.gridZ === gz);
+            if (existing && !fromNetwork && onlineMode) {
+                if (isHost) broadcastToAll({ type: 'block_removed', gridX: gx, gridZ: gz });
+                else if (conn && conn.open) conn.send({ type: 'remove_block', gridX: gx, gridZ: gz });
+            }
+            removeBlockAt(gx, gz);
+
+            if (type === 'eraser') {
+                if (!fromNetwork && onlineMode) {
+                    if (isHost) broadcastToAll({ type: 'block_removed', gridX: gx, gridZ: gz });
+                    else if (conn && conn.open) conn.send({ type: 'remove_block', gridX: gx, gridZ: gz });
+                }
+                return;
+            }
+
+            const mesh = createBlockMesh(type, gx, gz);
+            if (!mesh) return;
+
+            gameState.placedBlocks.push({ type, gridX: gx, gridZ: gz, mesh });
+            if (!fromNetwork && onlineMode) {
+                if (isHost) broadcastToAll({ type: 'block_placed', blockType: type, gridX: gx, gridZ: gz });
+                else if (conn && conn.open) conn.send({ type: 'place_block', blockType: type, gridX: gx, gridZ: gz });
+            }
+        }
+
+        document.querySelectorAll('.block-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.block-btn').forEach(b => b.classList.remove('selected'));
+                btn.classList.add('selected');
+                gameState.selectedBlockType = btn.dataset.type;
+            });
+        });
+
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+
+        // #19: отделяем клик от вращения камеры
+        let mouseDownPos = { x: 0, y: 0 };
+
+        renderer.domElement.addEventListener('mousedown', (e) => {
+            mouseDownPos = { x: e.clientX, y: e.clientY };
+        });
+
+        renderer.domElement.addEventListener('click', (e) => {
+            if (gameState.mode !== 'constructor') return;
+            if (isTouchDevice) return;
+            // #19: если мышь сдвинулась больше 5px — это было вращение камеры, не клик
+            const dx = e.clientX - mouseDownPos.x;
+            const dy = e.clientY - mouseDownPos.y;
+            if (Math.sqrt(dx * dx + dy * dy) > 5) return;
+
+            mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObject(floor);
+            if (intersects.length > 0) {
+                const point = intersects[0].point;
+                placeBlock(gameState.selectedBlockType, point.x, point.z);
+            }
+        });
+
+        function placeBlockFromCenter() {
+            mouse.x = 0;
+            mouse.y = 0;
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObject(floor);
+            if (intersects.length > 0) {
+                const point = intersects[0].point;
+                placeBlock(gameState.selectedBlockType, point.x, point.z);
+            }
+        }
+
+        // ============================================================
+        // БРЕЙНРОТЫ
+        // ============================================================
+        function compressImage(file, callback) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    try {
+                        const canvas = document.createElement('canvas');
+                        canvas.width = 128;
+                        canvas.height = 128;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, 128, 128);
+                        callback(canvas.toDataURL('image/png'));
+                    } catch (err) {
+                        callback(null);
+                    }
+                };
+                img.onerror = () => callback(null);
+                img.src = e.target.result;
+            };
+            reader.onerror = () => callback(null);
+            reader.readAsDataURL(file);
+        }
+
+        const rarityColors = {
+            'Обычный': 0xaaaaaa,
+            'Редкий': 0x4a90d9,
+            'Эпический': 0x9b59b6,
+            'Легендарный': 0xf1c40f,
+            'Мифический': 0xe74c3c
+        };
+
+        const rarityChances = {
+            'Обычный': 0.60,
+            'Редкий': 0.25,
+            'Эпический': 0.10,
+            'Легендарный': 0.04,
+            'Мифический': 0.01
+        };
+
+        function randomRarity() {
+            const r = Math.random();
+            let acc = 0;
+            for (const [rarity, chance] of Object.entries(rarityChances)) {
+                acc += chance;
+                if (r <= acc) return rarity;
+            }
+            return 'Обычный';
+        }
+
+        function createBrainrotMesh(brainrot, x, z, isOnConveyor = false) {
+            const group = new THREE.Group();
+            const pedestalGeo = new THREE.CylinderGeometry(0.6, 0.7, 0.8, 8);
+            const pedestalMat = new THREE.MeshStandardMaterial({ color: 0x888888, roughness: 0.5, metalness: 0.3 });
+            const pedestal = new THREE.Mesh(pedestalGeo, pedestalMat);
+            pedestal.position.y = 0.4;
+            pedestal.castShadow = true;
+            group.add(pedestal);
+
+            const glowColor = rarityColors[brainrot.rarity] || 0xffffff;
+            const glowGeo = new THREE.SphereGeometry(0.9, 12, 12);
+            const glowMat = new THREE.MeshBasicMaterial({
+                color: glowColor,
+                transparent: true,
+                opacity: 0.2,
+                side: THREE.BackSide
+            });
+            const glow = new THREE.Mesh(glowGeo, glowMat);
+            glow.position.y = 1.4;
+            group.add(glow);
+
+            if (brainrot.imageData) {
+                try {
+                    const texture = new THREE.TextureLoader().load(brainrot.imageData);
+                    const spriteMat = new THREE.SpriteMaterial({ map: texture, transparent: true });
+                    const sprite = new THREE.Sprite(spriteMat);
+                    sprite.scale.set(1.2, 1.2, 1);
+                    sprite.position.y = 1.6;
+                    group.add(sprite);
+                } catch (e) { }
+            }
+
+            group.position.set(x, isOnConveyor ? 0.6 : 0, z);
+            group.userData = { brainrot, type: 'brainrot', isOnConveyor, conveyorProgress: 0 };
+            scene.add(group);
+            return group;
+        }
+
+        function addBrainrotToWorld(brainrot) {
+            if (brainrot.worldMesh) return;
+            const angle = Math.random() * Math.PI * 2;
+            const dist = 4 + Math.random() * 8;
+            const x = Math.round((Math.cos(angle) * dist) / gridStep) * gridStep;
+            const z = Math.round((Math.sin(angle) * dist) / gridStep) * gridStep;
+            const mesh = createBrainrotMesh(brainrot, x, z);
+            brainrot.worldMesh = mesh;
+            brainrot.worldPos = { x, z };
+            brainrotWorld.set(brainrot.id, mesh);
+        }
+
+        const modalOverlay = document.getElementById('modal-overlay');
+        const brImageInput = document.getElementById('br-image');
+        const brNameInput = document.getElementById('br-name');
+        const brRaritySelect = document.getElementById('br-rarity');
+        const brPriceInput = document.getElementById('br-price');
+        const brIncomeInput = document.getElementById('br-income');
+
+        let pendingImageData = null;
+
+        brImageInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                compressImage(file, (dataUrl) => {
+                    pendingImageData = dataUrl;
+                });
+            }
+        });
+
+        document.getElementById('new-brainrot-btn').addEventListener('click', () => {
+            pendingImageData = null;
+            brImageInput.value = '';
+            brNameInput.value = '';
+            brRaritySelect.value = 'Обычный';
+            brPriceInput.value = '50';
+            brIncomeInput.value = '1';
+            modalOverlay.style.display = 'flex';
+        });
+
+        document.getElementById('modal-cancel').addEventListener('click', () => {
+            modalOverlay.style.display = 'none';
+        });
+
+        document.getElementById('modal-save').addEventListener('click', () => {
+            const name = brNameInput.value.trim();
+            if (!name) {
+                alert('Введите название брейнрота');
+                return;
+            }
+            const brainrot = {
+                id: 'br_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                name: name,
+                rarity: brRaritySelect.value,
+                price: parseFloat(brPriceInput.value) || 0,
+                income: parseFloat(brIncomeInput.value) || 0,
+                imageData: pendingImageData
+            };
+            gameState.brainrots.push(brainrot);
+            addBrainrotToWorld(brainrot);
+            updateBrainrotList();
+            saveToLocalStorage();
+            modalOverlay.style.display = 'none';
+            if (onlineMode && isHost) {
+                broadcastToAll({ type: 'brainrot_created', brainrot: brainrot });
+            }
+        });
+
+        const brainrotListEl = document.getElementById('brainrot-list');
+        let listVisible = false;
+
+        document.getElementById('toggle-list-btn').addEventListener('click', () => {
+            listVisible = !listVisible;
+            brainrotListEl.style.display = listVisible ? 'block' : 'none';
+        });
+
+        function updateBrainrotList() {
+            brainrotListEl.innerHTML = '';
+            if (gameState.brainrots.length === 0) {
+                brainrotListEl.innerHTML = '<div style="color:#888;font-size:12px;text-align:center;padding:8px;">Нет брейнротов</div>';
+                return;
+            }
+            gameState.brainrots.forEach(br => {
+                const div = document.createElement('div');
+                div.className = 'br-item rarity-' + br.rarity;
+                const img = br.imageData ? `<img src="${br.imageData}" alt="">` : '<span style="width:32px;height:32px;background:#444;border-radius:6px;display:inline-block;"></span>';
+                div.innerHTML = `${img}<div><div style="font-weight:bold;">${escapeHtml(br.name)}</div><div style="font-size:11px;color:#aaa;">${br.rarity} · ${br.income}/сек</div></div>`;
+                brainrotListEl.appendChild(div);
+            });
+        }
+
+        // ============================================================
+        // СОХРАНЕНИЕ
+        // ============================================================
+        function saveToLocalStorage() {
+            try {
+                const data = {
+                    brainrots: gameState.brainrots.map(br => ({
+                        id: br.id, name: br.name, rarity: br.rarity, price: br.price, income: br.income, imageData: br.imageData
+                    })),
+                    placedBlocks: gameState.placedBlocks.map(b => ({ type: b.type, gridX: b.gridX, gridZ: b.gridZ })),
+                    template: gameState.template
+                };
+                localStorage.setItem('krops_map', JSON.stringify(data));
+            } catch (e) {
+                console.warn('Ошибка сохранения:', e);
+            }
+        }
+
+        function loadFromLocalStorage() {
+            try {
+                const raw = localStorage.getItem('krops_map');
+                if (!raw) return;
+                const data = JSON.parse(raw);
+                if (data.brainrots) {
+                    data.brainrots.forEach(br => {
+                        gameState.brainrots.push(br);
+                        addBrainrotToWorld(br);
+                    });
+                    updateBrainrotList();
+                }
+                if (data.placedBlocks) {
+                    data.placedBlocks.forEach(b => {
+                        placeBlock(b.type, b.gridX, b.gridZ, true);
+                    });
+                }
+                if (data.template) {
+                    gameState.template = data.template;
+                    templateSelector.value = data.template;
+                }
+            } catch (e) {
+                console.warn('Ошибка загрузки:', e);
+            }
+        }
+
+        function loadMapData(data) {
+            gameState.placedBlocks.forEach(b => {
+                scene.remove(b.mesh);
+                b.mesh.geometry.dispose();
+                b.mesh.material.dispose();
+            });
+            gameState.placedBlocks = [];
+
+            gameState.brainrots.forEach(br => {
+                if (br.worldMesh) {
+                    scene.remove(br.worldMesh);
+                    br.worldMesh.traverse(c => {
+                        if (c.geometry) c.geometry.dispose();
+                        if (c.material) {
+                            if (c.material.map) c.material.map.dispose();
+                            c.material.dispose();
+                        }
+                    });
+                }
+            });
+            gameState.brainrots = [];
+            brainrotWorld.clear();
+
+            if (data.brainrots) {
+                data.brainrots.forEach(br => {
+                    gameState.brainrots.push(br);
+                    addBrainrotToWorld(br);
+                });
+                updateBrainrotList();
+            }
+            if (data.placedBlocks) {
+                data.placedBlocks.forEach(b => {
+                    placeBlock(b.type, b.gridX, b.gridZ, true);
+                });
+            }
+            if (data.template) {
+                gameState.template = data.template;
+                templateSelector.value = data.template;
+            }
+        }
+
+        const toolbarRow = document.getElementById('toolbar-row');
+        const exportBtn = document.createElement('button');
+        exportBtn.textContent = 'Экспорт';
+        exportBtn.style.background = '#2a6e2a';
+        toolbarRow.appendChild(exportBtn);
+
+        exportBtn.addEventListener('click', () => {
+            saveToLocalStorage();
+            const raw = localStorage.getItem('krops_map');
+            if (raw) {
+                const modal = document.createElement('div');
+                modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.9);z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;';
+                const textarea = document.createElement('textarea');
+                textarea.value = raw;
+                textarea.style.cssText = 'width:100%;height:200px;background:#111;color:#0f0;border:1px solid #444;border-radius:8px;padding:8px;font-size:11px;font-family:monospace;resize:none;margin-bottom:12px;';
+                textarea.readOnly = true;
+                const btnRow = document.createElement('div');
+                btnRow.style.cssText = 'display:flex;gap:10px;';
+                const copyBtn = document.createElement('button');
+                copyBtn.textContent = 'Копировать';
+                copyBtn.style.cssText = 'padding:12px 24px;background:#ff6b35;border:none;border-radius:10px;color:white;font-weight:bold;font-size:16px;';
+                copyBtn.onclick = () => {
+                    textarea.select();
+                    document.execCommand('copy');
+                    copyBtn.textContent = 'Скопировано!';
+                    setTimeout(() => copyBtn.textContent = 'Копировать', 1500);
+                };
+                const closeBtn = document.createElement('button');
+                closeBtn.textContent = 'Закрыть';
+                closeBtn.style.cssText = 'padding:12px 24px;background:#444;border:none;border-radius:10px;color:white;font-weight:bold;font-size:16px;';
+                closeBtn.onclick = () => modal.remove();
+                btnRow.appendChild(copyBtn);
+                btnRow.appendChild(closeBtn);
+                modal.appendChild(textarea);
+                modal.appendChild(btnRow);
+                document.body.appendChild(modal);
+            }
+        });
+
+        // ============================================================
+        // ШАБЛОНЫ
+        // ============================================================
+        function clearMap() {
+            gameState.placedBlocks.forEach(b => {
+                scene.remove(b.mesh);
+                b.mesh.geometry.dispose();
+                b.mesh.material.dispose();
+            });
+            gameState.placedBlocks = [];
+            gameState.brainrots.forEach(br => {
+                if (br.worldMesh) {
+                    scene.remove(br.worldMesh);
+                    br.worldMesh.traverse(c => {
+                        if (c.geometry) c.geometry.dispose();
+                        if (c.material) {
+                            if (c.material.map) c.material.map.dispose();
+                            c.material.dispose();
+                        }
+                    });
+                }
+            });
+            gameState.brainrots = [];
+            brainrotWorld.clear();
+            updateBrainrotList();
+        }
+
+        function applyTemplate() {
+            clearMap();
+            if (gameState.template === 'bases') {
+                for (let i = -2; i <= 2; i++) placeBlock('base', i * 2, -4, true);
+                for (let i = -1; i <= 1; i++) placeBlock('conveyor', i * 2, 4, true);
+                placeBlock('spawner', -6, 0, true);
+                placeBlock('spawner', 6, 0, true);
+                for (let i = -3; i <= 3; i++) {
+                    placeBlock('wall', -10, i * 2, true);
+                    placeBlock('wall', 10, i * 2, true);
+                }
+            } else if (gameState.template === 'wave') {
+                for (let i = -2; i <= 2; i++) {
+                    placeBlock('shelter', i * 2, -6, true);
+                    placeBlock('shelter', i * 2, 6, true);
+                }
+                for (let i = -4; i <= 4; i++) {
+                    if (Math.abs(i) > 1) placeBlock('wall', i * 2, 0, true);
+                }
+                placeBlock('base', 0, 0, true);
+                placeBlock('spawner', -8, -8, true);
+                placeBlock('spawner', 8, 8, true);
+            }
+            saveToLocalStorage();
+        }
+
+        // ============================================================
+        // ВОЛНА
+        // ============================================================
+        const waveMeshGeo = new THREE.BoxGeometry(2, 4, 60);
+        const waveMeshMat = new THREE.MeshStandardMaterial({
+            color: 0x2266ff,
+            transparent: true,
+            opacity: 0.5,
+            emissive: 0x0044aa,
+            emissiveIntensity: 0.5
+        });
+        const waveMesh = new THREE.Mesh(waveMeshGeo, waveMeshMat);
+        waveMesh.position.set(-40, 2, 0);
+        waveMesh.visible = false;
+        scene.add(waveMesh);
+
+        let waveTimerValue = 15;
+        let waveInterval = null;
+
+        function startWaveTimer() {
+            stopWaveTimer();
+            waveTimerValue = 15;
+            waveInterval = setInterval(() => {
+                if (gameState.mode !== 'test') return;
+                waveTimerValue--;
+                if (waveTimerValue <= 0) {
+                    triggerWave();
+                    waveTimerValue = 15;
+                }
+            }, 1000);
+        }
+
+        function stopWaveTimer() {
+            if (waveInterval) {
+                clearInterval(waveInterval);
+                waveInterval = null;
+            }
+        }
+
+        function triggerWave() {
+            gameState.waveActive = true;
+            gameState.waveX = -40;
+            gameState.waveSpeed = gameState.megaWave ? 36 : 12;
+            waveMesh.visible = true;
+            waveMesh.position.x = -40;
+            addChatMessage('🌊 ВОЛНА ПРИБЛИЖАЕТСЯ!', null, true);
+            if (isHost) {
+                broadcastToAll({ type: 'event', text: '🌊 ВОЛНА ПРИБЛИЖАЕТСЯ!' });
+                broadcastToAll({ type: 'wave_update', active: true, x: -40, speed: gameState.waveSpeed });
+            }
+        }
+
+        function isInShelter(x, z) {
+            for (const b of gameState.placedBlocks) {
+                if (b.type === 'shelter') {
+                    const sdx = Math.abs(x - b.gridX);
+                    const sdz = Math.abs(z - b.gridZ);
+                    if (sdx < 1.5 && sdz < 1.5) return true;
+                }
+            }
+            return false;
+        }
+
+        function updateWave(dt) {
+            if (!gameState.waveActive) return;
+            gameState.waveX += gameState.waveSpeed * dt;
+            waveMesh.position.x = gameState.waveX;
+
+            // #5: хост проверяет всех игроков, а не только себя
+            if (isHost) {
+                // Проверка себя
+                if (Math.abs(player.group.position.x - gameState.waveX) < 2 && !isInShelter(player.group.position.x, player.group.position.z)) {
+                    player.group.position.set(0, 1, 0);
+                    if (player.heldBrainrot) {
+                        player.heldBrainrot = null;
+                        addChatMessage('Волна смыла вашего брейнрота!', null, true);
+                    }
+                }
+                // Проверка других игроков
+                playerStates.forEach((ps, id) => {
+                    if (id === myId) return;
+                    if (Math.abs(ps.position.x - gameState.waveX) < 2 && !isInShelter(ps.position.x, ps.position.z)) {
+                        broadcastToAll({ type: 'wave_hit', targetId: id });
+                        addChatMessage('🌊 Волна смыла ' + ps.nickname + '!', null, true);
+                    }
+                });
+            } else {
+                // Клиент проверяет только себя
+                if (Math.abs(player.group.position.x - gameState.waveX) < 2 && !isInShelter(player.group.position.x, player.group.position.z)) {
+                    player.group.position.set(0, 1, 0);
+                    if (player.heldBrainrot) {
+                        player.heldBrainrot = null;
+                        addChatMessage('Волна смыла вашего брейнрота!', null, true);
+                    }
+                }
+            }
+
+            if (gameState.waveX > 40) {
+                gameState.waveActive = false;
+                waveMesh.visible = false;
+                gameState.megaWave = false;
+                if (isHost) broadcastToAll({ type: 'wave_update', active: false, x: -40, speed: 0 });
+            }
+        }
+
+        // ============================================================
+        // ДЕЙСТВИЯ
+        // ============================================================
+        function handleAction() {
+            if (gameState.mode !== 'test') return;
+
+            // #17: мега-бита — удар по другим игрокам
+            if (player.hasMegaBat) {
+                let hitSomeone = false;
+                playerStates.forEach((ps, id) => {
+                    if (id === myId) return;
+                    const dx = Math.abs(ps.position.x - player.group.position.x);
+                    const dz = Math.abs(ps.position.z - player.group.position.z);
+                    if (dx < 2.5 && dz < 2.5) {
+                        const kb = {
+                            x: (ps.position.x - player.group.position.x) * 2,
+                            z: (ps.position.z - player.group.position.z) * 2
+                        };
+                        if (isHost) {
+                            broadcastToAll({ type: 'mega_bat_hit', targetId: id, knockback: kb });
+                        } else if (conn && conn.open) {
+                            conn.send({ type: 'mega_bat_hit', targetId: id, knockback: kb });
+                        }
+                        addChatMessage('🏏 Вы ударили ' + ps.nickname + '!', null, true);
+                        hitSomeone = true;
+                    }
+                });
+                if (hitSomeone) return;
+            }
+
+            if (player.heldBrainrot) {
+                for (const b of gameState.placedBlocks) {
+                    if (b.type === 'base') {
+                        const dx = Math.abs(player.group.position.x - b.gridX);
+                        const dz = Math.abs(player.group.position.z - b.gridZ);
+                        if (dx < 2.5 && dz < 2.5) {
+                            const baseId = 'base_' + b.gridX + '_' + b.gridZ;
+                            const baseState = baseStates.get(baseId) || { shieldUntil: 0, slots: [] };
+                            if (baseState.slots.length < 3) {
+                                baseState.slots.push(player.heldBrainrot);
+                                baseStates.set(baseId, baseState);
+                                player.heldBrainrot = null;
+                                addChatMessage('Брейнрот установлен на базу!', null, true);
+                                if (isHost) broadcastToAll({ type: 'system', text: myNickname + ' установил брейнрота на базу' });
+                                return;
+                            }
+                        }
+                    }
+                }
+                gameState.crops += player.heldBrainrot.price;
+                addChatMessage('Продано за ' + player.heldBrainrot.price + ' кропсов', null, true);
+                player.heldBrainrot = null;
+                return;
+            }
+
+            for (const [id, mesh] of brainrotWorld) {
+                const dx = Math.abs(player.group.position.x - mesh.position.x);
+                const dz = Math.abs(player.group.position.z - mesh.position.z);
+                if (dx < 2 && dz < 2) {
+                    const br = mesh.userData.brainrot;
+                    if (gameState.crops >= br.price) {
+                        gameState.crops -= br.price;
+                        player.heldBrainrot = br;
+                        scene.remove(mesh);
+                        brainrotWorld.delete(id);
+                        addChatMessage('Куплен брейнрот: ' + br.name, null, true);
+                        if (isHost) broadcastToAll({ type: 'system', text: myNickname + ' купил брейнрота ' + br.name });
+                    } else {
+                        addChatMessage('Не хватает кропсов! Нужно: ' + br.price, null, true);
+                    }
+                    return;
+                }
+            }
+
+            for (const b of gameState.placedBlocks) {
+                if (b.type === 'base') {
+                    const dx = Math.abs(player.group.position.x - b.gridX);
+                    const dz = Math.abs(player.group.position.z - b.gridZ);
+                    if (dx < 2.5 && dz < 2.5) {
+                        const baseId = 'base_' + b.gridX + '_' + b.gridZ;
+                        const baseState = baseStates.get(baseId);
+                        if (baseState && baseState.slots.length > 0) {
+                            const now = Date.now();
+                            if (baseState.shieldUntil > now) {
+                                addChatMessage('База под щитом!', null, true);
+                                return;
+                            }
+                            const stolen = baseState.slots.pop();
+                            player.heldBrainrot = stolen;
+                            addChatMessage('Вы украли брейнрота!', null, true);
+                            if (isHost) broadcastToAll({ type: 'system', text: myNickname + ' украл брейнрота!' });
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+
+        // ============================================================
+        // ИГРОК
+        // ============================================================
+        function updatePlayer(dt) {
+            let moveX = input.moveX;
+            let moveZ = input.moveZ;
+
+            // #3: клавиатура перезаписывает только если нажата
+            if (input.keys['KeyW'] || input.keys['ArrowUp']) moveZ = -1;
+            if (input.keys['KeyS'] || input.keys['ArrowDown']) moveZ = 1;
+            if (input.keys['KeyA'] || input.keys['ArrowLeft']) moveX = -1;
+            if (input.keys['KeyD'] || input.keys['ArrowRight']) moveX = 1;
+
+            const len = Math.sqrt(moveX * moveX + moveZ * moveZ);
+            if (len > 1) {
+                moveX /= len;
+                moveZ /= len;
+            }
+
+            const camYaw = cameraState.yaw;
+            const forwardX = -Math.sin(camYaw);
+            const forwardZ = -Math.cos(camYaw);
+            const rightX = Math.cos(camYaw);
+            const rightZ = -Math.sin(camYaw);
+
+            // #4: moveZ инвертирован правильно (вверх = -1 => идём вперёд)
+            const worldMoveX = rightX * moveX + forwardX * -moveZ;
+            const worldMoveZ = rightZ * moveX + forwardZ * -moveZ;
+
+            let speed = player.baseSpeed * gameState.speedMultiplier;
+            if (player.superSpeed) speed *= 3;
+
+            player.velocity.x = worldMoveX * speed;
+            player.velocity.z = worldMoveZ * speed;
+
+            if (input.jumpQueued && player.onGround) {
+                player.velocity.y = player.jumpForce;
+                player.onGround = false;
+            }
+            input.jumpQueued = false;
+
+            if (player.isFlying) {
+                player.velocity.y = 0;
+                if (input.keys['Space']) {
+                    player.group.position.y += 5 * dt;
+                }
+                if (input.keys['ShiftLeft']) {
+                    player.group.position.y -= 5 * dt;
+                }
+            } else if (!player.onGround) {
+                player.velocity.y -= player.gravity * dt;
+            }
+
+            player.group.position.x += player.velocity.x * dt;
+            player.group.position.z += player.velocity.z * dt;
+            if (!player.isFlying) {
+                player.group.position.y += player.velocity.y * dt;
+            }
+
+            const halfPlatform = platformSize / 2 - 1;
+            player.group.position.x = Math.max(-halfPlatform, Math.min(halfPlatform, player.group.position.x));
+            player.group.position.z = Math.max(-halfPlatform, Math.min(halfPlatform, player.group.position.z));
+
+            if (!player.isFlying && player.group.position.y <= 1) {
+                player.group.position.y = 1;
+                player.velocity.y = 0;
+                player.onGround = true;
+            }
+
+            const isMoving = Math.abs(worldMoveX) > 0.1 || Math.abs(worldMoveZ) > 0.1;
+            if (isMoving) {
+                player.walkPhase += dt * 12;
+                const swing = Math.sin(player.walkPhase) * 0.5;
+                player.limbs.armL.rotation.x = swing;
+                player.limbs.armR.rotation.x = -swing;
+                player.limbs.legL.rotation.x = -swing;
+                player.limbs.legR.rotation.x = swing;
+            } else {
+                player.limbs.armL.rotation.x *= 0.8;
+                player.limbs.armR.rotation.x *= 0.8;
+                player.limbs.legL.rotation.x *= 0.8;
+                player.limbs.legR.rotation.x *= 0.8;
+            }
+
+            if (isMoving) {
+                const targetAngle = Math.atan2(worldMoveX, worldMoveZ);
+                let currentAngle = player.group.rotation.y;
+                let diff = targetAngle - currentAngle;
+                while (diff > Math.PI) diff -= Math.PI * 2;
+                while (diff < -Math.PI) diff += Math.PI * 2;
+                player.group.rotation.y += diff * Math.min(1, dt * 10);
+            }
+
+            if (player.scale !== 1) {
+                player.group.scale.setScalar(player.scale);
+            }
+        }
+
+        // ============================================================
+        // АДМИН
+        // ============================================================
+        const adminBtn = document.getElementById('admin-btn');
+        const adminPanel = document.getElementById('admin-panel');
+        let adminPanelOpen = false;
+
+        adminBtn.addEventListener('click', () => {
+            adminPanelOpen = !adminPanelOpen;
+            adminPanel.style.display = adminPanelOpen ? 'block' : 'none';
+            if (adminPanelOpen) updateAdminPlayersList();
+        });
+
+        document.querySelectorAll('.admin-tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                document.querySelectorAll('.admin-tab').forEach(t => t.classList.remove('active'));
+                document.querySelectorAll('.admin-section').forEach(s => s.classList.remove('active'));
+                tab.classList.add('active');
+                document.getElementById('admin-' + tab.dataset.tab).classList.add('active');
+            });
+        });
+
+        function updateAdminPlayersList() {
+            const listEl = document.getElementById('admin-players-list');
+            if (!listEl) return;
+            listEl.innerHTML = '';
+            playerStates.forEach((ps, id) => {
+                const div = document.createElement('div');
+                div.className = 'admin-player-item';
+                const nameDiv = document.createElement('div');
+                nameDiv.className = 'name';
+                nameDiv.textContent = ps.nickname + (ps.isHost ? ' 👑' : '');
+                div.appendChild(nameDiv);
+
+                const giveBtn = document.createElement('button');
+                giveBtn.className = 'btn-give';
+                giveBtn.textContent = '+100K';
+                giveBtn.onclick = () => handleAdminPlayerAction(id, 'give');
+                div.appendChild(giveBtn);
+
+                const sizeBtn = document.createElement('button');
+                sizeBtn.className = 'btn-size';
+                sizeBtn.textContent = 'Размер';
+                sizeBtn.onclick = () => handleAdminPlayerAction(id, 'size');
+                div.appendChild(sizeBtn);
+
+                const kickBtn = document.createElement('button');
+                kickBtn.className = 'btn-kick';
+                kickBtn.textContent = 'Кик';
+                kickBtn.onclick = () => handleAdminPlayerAction(id, 'kick');
+                div.appendChild(kickBtn);
+
+                listEl.appendChild(div);
+            });
+        }
+
+        function handleAdminPlayerAction(targetId, action) {
+            if (!isHost) return;
+            if (action === 'give') {
+                if (targetId === myId) {
+                    gameState.crops += 100000;
+                } else {
+                    broadcastToAll({ type: 'admin_give', targetId, amount: 100000 });
+                }
+                addChatMessage('👑 Админ выдал 100K кропсов игроку ' + (playerStates.get(targetId)?.nickname || targetId), null, true);
+            } else if (action === 'size') {
+                const ps = playerStates.get(targetId);
+                if (ps) {
+                    const newScale = (ps.scale || 1) === 1 ? (Math.random() > 0.5 ? 2 : 0.5) : 1;
+                    ps.scale = newScale;
+                    broadcastToAll({ type: 'admin_size', targetId, scale: newScale });
+                    if (targetId === myId) {
+                        player.scale = newScale;
+                        player.group.scale.setScalar(newScale);
+                    } else {
+                        updatePlayerMeshOther(targetId, ps);
+                    }
+                    addChatMessage('👑 Админ изменил размер игрока ' + ps.nickname, null, true);
+                }
+            } else if (action === 'kick') {
+                const targetConn = connections.find(c => c.playerId === targetId);
+                if (targetConn) {
+                    targetConn.close();
+                    connections = connections.filter(c => c !== targetConn);
+                }
+                playerStates.delete(targetId);
+                removePlayerMeshOther(targetId);
+                broadcastLobby();
+                updateAdminPlayersList();
+                addChatMessage('👑 Админ кикнул игрока', null, true);
+            }
+        }
+
+        document.querySelectorAll('.admin-action').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (!isHost) {
+                    alert('Только хост может использовать админ-команды');
+                    return;
+                }
+                handleAdminAction(btn.dataset.admin);
+            });
+        });
+
+        function handleAdminAction(action) {
+            switch (action) {
+                case 'mega_bat':
+                    player.hasMegaBat = true;
+                    addChatMessage('🏏 Мега-бита активирована!', null, true);
+                    broadcastToAll({ type: 'event', text: '🏏 ' + myNickname + ' получил Мега-биту!' });
+                    break;
+                case 'fly':
+                    player.isFlying = !player.isFlying;
+                    if (player.isFlying) {
+                        player.group.position.y = 5;
+                        addChatMessage('🕊️ Полет активирован (Пробел — вверх, Shift — вниз)', null, true);
+                    } else {
+                        player.velocity.y = 0;
+                        addChatMessage('🕊️ Полет выключен', null, true);
+                    }
+                    break;
+                case 'superspeed':
+                    player.superSpeed = !player.superSpeed;
+                    addChatMessage('⚡ Супер-скорость: ' + (player.superSpeed ? 'ВКЛ' : 'ВЫКЛ'), null, true);
+                    break;
+                case 'spawn_mif': {
+                    const mif = {
+                        id: 'mif_' + Date.now(),
+                        name: 'Мифический',
+                        rarity: 'Мифический',
+                        price: 1000,
+                        income: 20,
+                        imageData: null
+                    };
+                    const angle = Math.random() * Math.PI * 2;
+                    const x = Math.round((Math.cos(angle) * 15) / gridStep) * gridStep;
+                    const z = Math.round((Math.sin(angle) * 15) / gridStep) * gridStep;
+                    const mesh = createBrainrotMesh(mif, x, z);
+                    brainrotWorld.set(mif.id, mesh);
+                    broadcastToAll({ type: 'event', text: '💎 ЗАСПАВНЕН МИФИЧЕСКИЙ БРЕЙНРОТ!' });
+                    addChatMessage('💎 Заспавнен Мифический брейнрот!', null, true);
+                    break;
+                }
+                case 'mega_wave':
+                    gameState.megaWave = true;
+                    triggerWave();
+                    broadcastToAll({ type: 'event', text: '🌊 МЕГА-ВОЛНА x3!' });
+                    addChatMessage('🌊 МЕГА-ВОЛНА x3 активирована!', null, true);
+                    break;
+                case 'remove_shields':
+                    gameState.allShieldsRemovedUntil = Date.now() + 15000;
+                    baseStates.forEach(bs => bs.shieldUntil = 0);
+                    broadcastToAll({ type: 'event', text: '🛡️ ВСЕ ЩИТЫ СНЯТЫ НА 15 СЕКУНД!' });
+                    addChatMessage('🛡️ Все щиты сняты на 15 секунд!', null, true);
+                    break;
+                case 'rain':
+                    gameState.crops += 10000;
+                    broadcastToAll({ type: 'event', text: '🌧️ КРОПСОВЫЙ ДОЖДЬ! +10,000 ВСЕМ!' });
+                    broadcastToAll({ type: 'admin_give_all', amount: 10000 });
+                    addChatMessage('🌧️ Кропсовый дождь! +10,000 кропсов всем!', null, true);
+                    break;
+            }
+        }
+
+        function showEventBanner(text) {
+            const banner = document.getElementById('event-banner');
+            banner.textContent = text;
+            banner.style.display = 'block';
+            setTimeout(() => {
+                banner.style.display = 'none';
+            }, 4000);
+        }
+
+        // ============================================================
+        // СЕТЬ
+        // ============================================================
+        function networkUpdate() {
+            const now = performance.now();
+            if (now - lastNetworkTick < NETWORK_RATE) return;
+            lastNetworkTick = now;
+
+            if (!onlineMode) return;
+
+            const pos = {
+                x: player.group.position.x,
+                y: player.group.position.y,
+                z: player.group.position.z
+            };
+            const rot = player.group.rotation.y;
+
+            if (isHost) {
+                playerStates.set(myId, { nickname: myNickname, position: pos, rotation: rot, isHost: true, scale: player.scale });
+                broadcastToAll({ type: 'player_update', id: myId, position: pos, rotation: rot });
+                if (gameState.waveActive) {
+                    broadcastToAll({ type: 'wave_update', active: true, x: gameState.waveX, speed: gameState.waveSpeed });
+                }
+            } else if (conn && conn.open) {
+                conn.send({ type: 'position', position: pos, rotation: rot });
+            }
+        }
+
+        // ============================================================
+        // ЦИКЛ
+        // ============================================================
+        let lastTime = performance.now();
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const now = performance.now();
+            let dt = (now - lastTime) / 1000;
+            lastTime = now;
+            if (dt > 0.1) dt = 0.1;
+            gameTime += dt;
+
+            updateGamepad();
+            updatePlayer(dt);
+            updateCamera(dt);
+            updateWave(dt);
+            networkUpdate();
+
+            if (input.actionQueued) {
+                if (gameState.mode === 'test') handleAction();
+                input.actionQueued = false;
+            }
+            if (input.placeQueued) {
+                if (gameState.mode === 'constructor') placeBlockFromCenter();
+                input.placeQueued = false;
+            }
+
+            document.getElementById('crops-value').textContent = Math.floor(gameState.crops);
+
+            if (gameTime - lastIncomeTime >= 1) {
+                lastIncomeTime = gameTime;
+                let income = 0;
+                baseStates.forEach(bs => {
+                    bs.slots.forEach(br => {
+                        income += br.income || 0;
+                    });
+                });
+                if (income > 0) gameState.crops += income;
+            }
+
+            if (gameState.mode === 'test' && gameTime - lastSpawnTime >= 3) {
+                lastSpawnTime = gameTime;
+                const conveyors = gameState.placedBlocks.filter(b => b.type === 'conveyor');
+                if (conveyors.length > 0) {
+                    const c = conveyors[Math.floor(Math.random() * conveyors.length)];
+                    const rarity = randomRarity();
+                    const br = {
+                        id: 'br_spawn_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+                        name: rarity + ' брейнрот',
+                        rarity: rarity,
+                        price: Math.floor(10 * (1 / rarityChances[rarity])),
+                        income: Math.floor(1 * (1 / rarityChances[rarity])),
+                        imageData: null
+                    };
+                    const mesh = createBrainrotMesh(br, c.gridX, c.gridZ, true);
+                    mesh.userData.conveyorX = c.gridX;
+                    mesh.userData.conveyorZ = c.gridZ;
+                    brainrotWorld.set(br.id, mesh);
+                }
+            }
+
+            // #33: итерируем по копии Map, чтобы избежать модификации во время forEach
+            const toRemove = [];
+            brainrotWorld.forEach((mesh, id) => {
+                if (mesh.userData.isOnConveyor) {
+                    mesh.userData.conveyorProgress = (mesh.userData.conveyorProgress || 0) + dt;
+                    mesh.position.x += dt * 3;
+                    if (mesh.position.x > 30) {
+                        toRemove.push(id);
+                    }
+                }
+            });
+            toRemove.forEach(id => {
+                const mesh = brainrotWorld.get(id);
+                if (mesh) {
+                    scene.remove(mesh);
+                    brainrotWorld.delete(id);
+                }
+            });
+
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // ============================================================
+        // СТАРТ
+        // ============================================================
+        document.querySelector('.block-btn[data-type="wall"]').classList.add('selected');
+        loadFromLocalStorage();
+
+        if (gameState.placedBlocks.length === 0 && gameState.brainrots.length === 0) {
+            applyTemplate();
+        }
+
+        if (gameState.brainrots.length === 0) {
+            const testBr = {
+                id: 'br_test',
+                name: 'Сигма',
+                rarity: 'Эпический',
+                price: 100,
+                income: 2,
+                imageData: null
+            };
+            gameState.brainrots.push(testBr);
+            addBrainrotToWorld(testBr);
+            updateBrainrotList();
+        }
+
+        animate();
+        setTimeout(() => updateCamera(0.016), 100);
+
+        console.log('Игра загружена!');
+    </script>
+</body>
+</html>
